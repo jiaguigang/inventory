@@ -338,7 +338,9 @@ function chkAfter(row,i){row.querySelector('.rt').innerHTML=ordTag(i);row.queryS
 function chkQty(row,v){const i=S.items.find(x=>x.id===row.dataset.id);i.qty=Math.max(0,Math.round(v*100)/100);i.chk=today();row.querySelector('input').value=i.qty||'';chkAfter(row,i)}
 function saveChk(i){cache();if(!online())return;clearTimeout(qt[i.id]);qt[i.id]=setTimeout(async()=>{try{await sb('inv_items?id=eq.'+encodeURIComponent(i.id),{method:'PATCH',body:JSON.stringify({qty:i.qty,counted:i.counted||null,chk:i.chk})})}catch(e){toast('同步失敗，請確認網路')}delete qt[i.id]},500)}
 const sheetItems=()=>S.items.filter(i=>sf==='all'||(i.freq||'m')===sf);
-const prevOf=i=>{const l=S.log[i.id]||[];return i.counted?l[l.length-2]:l[l.length-1]};
+const monthEnd=k=>{const [y,m]=k.split('-').map(Number),d=new Date(y,m,0);return y+'-'+String(m).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const prevOf=i=>{const nk=nowKey(),sn=Object.keys(S.hist).filter(k=>k<nk&&S.hist[k]&&S.hist[k].snap).map(k=>({d:monthEnd(k),q:+S.hist[k].snap[i.id]||0}));
+ const l=[...(S.log[i.id]||[]),...sn].sort((x,y)=>x.d.localeCompare(y.d));return i.counted?l[l.length-2]:l[l.length-1]};
 const FQ={d:'每日',w:'每週',m:'每月'};
 function vSheet(){
  if(!S.items.length)return '<div class="empty">尚無品項</div>';
