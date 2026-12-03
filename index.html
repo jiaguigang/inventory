@@ -158,7 +158,7 @@ const nowKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMont
 const tot=i=>(+i.qty||0)*(+i.cost||0);
 const SB_URL='https://omtnacujgcfrgejkcyvy.supabase.co',SB_KEY='sb_publishable_UgmONJ6n5w1vippfobkhQA_yCCQJOTq';/* ← 填入 Supabase 的 Project URL 與 anon public key */
 const STAFF=location.hash==='#staff';
-let S={items:[],hist:{},log:{},mv:[],rev:{},notes:[]},tab='count',q='',fl='全部',fc='全部',cur=nowKey(),fq=STAFF?'due':'all',sf='all',nq='',nf='all',nd='',aid=null,mk='in',mvf='all',oq='all',os='',pf='all',ps='';
+let S={items:[],hist:{},log:{},mv:[],rev:{},notes:[]},tab='count',q='',fl='全部',fc='全部',cur=nowKey(),fq=STAFF?'due':'all',sf='all',hk='',hq={},hs='',noteErr='',nq='',nf='all',nd='',aid=null,mk='in',mvf='all',oq='all',os='',pf='all',ps='';
 function sums(){const r={f:0,p:0,c:0,t:0,loc:{}};S.items.forEach(i=>{const v=tot(i);r[i.cat]=(r[i.cat]||0)+v;r.t+=v;r.loc[i.loc]=(r.loc[i.loc]||0)+v});return r}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1800)}
 const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -177,7 +177,7 @@ const syncHist=k=>{cache();run(()=>sb('inv_hist',{method:'POST',body:JSON.string
 const syncReset=()=>{cache();run(()=>sb('inv_items?id=neq.__none__',{method:'PATCH',body:JSON.stringify({qty:0,counted:null,chk:null})}))};
 const syncSeed=()=>{cache();run(async()=>{await sb('inv_items',{method:'POST',body:JSON.stringify(S.items.map((i,k)=>toRow(i,k)))});await sb('inv_hist',{method:'POST',body:JSON.stringify(Object.entries(S.hist).map(([k,d])=>({month:k,data:d})))})})};
 async function pull(m){if(!online()||Object.keys(qt).length||Object.keys(pt).length)return;try{
- const [a,b,c,mvr,ntr]=await Promise.all([sb('inv_items?select=*&order=sort.asc').then(r=>r.json()),sb('inv_hist?select=*').then(r=>r.json()),sb('inv_log?select=*&order=day.asc&day=gte.'+today(new Date(Date.now()-90*864e5))).then(r=>r.json()),sb('inv_move?select=*&order=day.desc&day=gte.'+today(new Date(Date.now()-365*864e5))).then(r=>r.json()).catch(()=>null),sb('inv_note?select=*&order=ts.desc&limit=500').then(r=>r.json()).catch(()=>null)]);
+ const [a,b,c,mvr,ntr]=await Promise.all([sb('inv_items?select=*&order=sort.asc').then(r=>r.json()),sb('inv_hist?select=*').then(r=>r.json()),sb('inv_log?select=*&order=day.asc&day=gte.'+today(new Date(Date.now()-90*864e5))).then(r=>r.json()),sb('inv_move?select=*&order=day.desc&day=gte.'+today(new Date(Date.now()-365*864e5))).then(r=>r.json()).catch(()=>null),sb('inv_note?select=*&order=ts.desc&limit=500').then(r=>r.json()).then(x=>{noteErr='';return x}).catch(async e=>{let d='';try{d=(await e.json()).message||''}catch(x){}noteErr='讀取留言失敗：'+(e&&e.status?e.status+' ':'')+d;return null})]);
  if(ntr){const loc=(S.notes||[]).filter(n=>n.u),ids=new Set(loc.map(n=>n.id));S.notes=[...loc,...ntr.filter(r=>!ids.has(r.id)).map(r=>({id:r.id,ts:r.ts,au:r.author||'',t:r.body,done:!!r.done}))].sort((x,y)=>y.ts.localeCompare(x.ts));loc.forEach(syncNote)}
  if(mvr)S.mv=mvr.map(r=>({id:r.id,day:r.day,item:r.item_id,kind:r.kind,q:+r.qty,p:r.price==null?null:+r.price,sp:r.supplier||'',n:r.note||''}));
  S.items=a.map(r=>({id:r.id,name:r.name,cat:r.cat,loc:r.loc,unit:r.unit,cost:+r.cost,note:r.note,qty:+r.qty,freq:r.freq||'m',counted:r.counted||null,supplier:r.supplier||'',safe:+r.safe||0,par:+r.par||0,chk:r.chk||null}));
@@ -191,7 +191,7 @@ async function init(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 }
 function header(){const s=sums();$('#hd').innerHTML=`<img class="logo" src="${LOGO}" alt=""><h1>${lab(cur)} 呷歸岡${STAFF?'現場盤點表':'庫存成本'}</h1><div class="big">${money(s.t)}</div><div class="mini">${cats().map(k=>`<span><i style="background:${col(k)}"></i>${esc(catName(k))} ${money(s[k]||0)}</span>`).join('')}</div>`}
-function tabs(){const T=[['count','📋','盤點'],['sheet','📑','庫存表'],['stats','📊','統計'],['notes','💬','留言'],['items','🧺','品項'],['more','⚙️','更多']].filter(t=>!STAFF||['count','sheet','notes','stats'].includes(t[0]));$('#tb').innerHTML=T.map(t=>`<button class="${tab===t[0]||(tab==='price'&&t[0]==='more')?'on':''}" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[0]==='notes'&&!STAFF&&(S.notes||[]).some(n=>!n.done)?'<i style="position:absolute;top:3px;margin-left:10px;background:var(--ac);color:#fff;border-radius:9px;font-size:10px;font-style:normal;padding:0 5px;line-height:15px">'+(S.notes||[]).filter(n=>!n.done).length+'</i>':''}</button>`).join('')}
+function tabs(){const T=[['count','📋','盤點'],['sheet','📑','庫存表'],['stats','📊','統計'],['notes','💬','留言'],['items','🧺','品項'],['more','⚙️','更多']].filter(t=>!STAFF||['count','sheet','notes','stats'].includes(t[0]));$('#tb').innerHTML=T.map(t=>`<button class="${tab===t[0]||((tab==='price'||tab==='hedit')&&t[0]==='more')?'on':''}" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[0]==='notes'&&!STAFF&&(S.notes||[]).some(n=>!n.done)?'<i style="position:absolute;top:3px;margin-left:10px;background:var(--ac);color:#fff;border-radius:9px;font-size:10px;font-style:normal;padding:0 5px;line-height:15px">'+(S.notes||[]).filter(n=>!n.done).length+'</i>':''}</button>`).join('')}
 function rows(){
  const a=S.items.filter(i=>(fq==='all'||(fq==='done'?done(i):!done(i)))&&(fl==='全部'||i.loc===fl)&&(fc==='全部'||i.cat===fc)&&(!q||i.name.includes(q)||(i.supplier||'').includes(q)));
  if(!a.length)return '<div class="empty">'+(fq==='due'&&!q?'🎉 都盤完了':fq==='done'&&!q?'還沒有盤過的品項':'沒有符合的品項')+'</div>';
@@ -289,17 +289,31 @@ function buyCard(){if(STAFF)return '';
  return h+'</div>'}
 const nowStr=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())};
 const noteAuthor=()=>{try{return localStorage.getItem('inv_author')||''}catch(e){return ''}};
-const syncNote=n=>{if(!online()){n.u=0;cache();return}n.u=1;cache();sb('inv_note',{method:'POST',body:JSON.stringify([{id:n.id,ts:n.ts,author:n.au,body:n.t,done:!!n.done}])}).then(()=>{n.u=0;cache();if(tab==='notes'&&$('#nlist')&&!$('#md').classList.contains('on'))$('#nlist').innerHTML=noteList()}).catch(()=>toast('留言還沒存到雲端，請確認網路，或 Supabase 是否已建立留言資料表'))};
+const syncNote=n=>{if(!online()){n.u=0;cache();return}n.u=1;cache();sb('inv_note',{method:'POST',body:JSON.stringify([{id:n.id,ts:n.ts,author:n.au,body:n.t,done:!!n.done}])}).then(()=>{n.u=0;cache();if(tab==='notes'&&$('#nlist')&&!$('#md').classList.contains('on'))$('#nlist').innerHTML=noteList()}).catch(async e=>{let d='';try{d=(await e.json()).message||''}catch(x){}n.err=(e&&e.status?e.status+' ':'')+d;cache();toast('留言還沒存到雲端：'+n.err);if(tab==='notes'&&$('#nlist'))$('#nlist').innerHTML=noteList()})};
 function noteList(){
  const k=nq.trim(),a=(S.notes||[]).filter(n=>(nf==='all'||!n.done)&&(!k||n.t.includes(k)||(n.au||'').includes(k)||n.ts.includes(k)));
  if(!a.length)return '<div class="empty">'+(k?'沒有符合的留言':nf==='open'?'沒有未處理的留言':'還沒有留言')+'</div>';
- return a.map(n=>`<div class="card" style="margin-bottom:8px;${n.done?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:12.5px"><span>${esc(n.ts)}${n.au?' · <b style="color:var(--tx)">'+esc(n.au)+'</b>':''}</span>${n.u?'<span style="color:var(--ac)">⏳ 尚未同步</span>':n.done?'<span>✓ 已處理</span>':''}</div><div style="white-space:pre-wrap;word-break:break-word;margin:6px 0 ${STAFF?'0':'8px'};font-size:15px">${esc(n.t)}</div>${STAFF?'':`<div style="display:flex;gap:6px"><button class="mvb" data-a="ndone" data-id="${n.id}">${n.done?'改回未處理':'標記已處理'}</button><button class="mvb" data-a="ncopy" data-id="${n.id}">複製</button><button class="mvb ws" data-a="ndel" data-id="${n.id}">刪除</button></div>`}</div>`).join('')}
+ return a.map(n=>`<div class="card" style="margin-bottom:8px;${n.done?'opacity:.62':''}"><div style="display:flex;justify-content:space-between;gap:8px;color:var(--mu);font-size:12.5px"><span>${esc(n.ts)}${n.au?' · <b style="color:var(--tx)">'+esc(n.au)+'</b>':''}</span>${n.u?'<span style="color:var(--ac)">⏳ 尚未同步'+(n.err?'（'+esc(n.err)+'）':'')+'</span>':n.done?'<span>✓ 已處理</span>':''}</div><div style="white-space:pre-wrap;word-break:break-word;margin:6px 0 ${STAFF?'0':'8px'};font-size:15px">${esc(n.t)}</div>${STAFF?'':`<div style="display:flex;gap:6px"><button class="mvb" data-a="ndone" data-id="${n.id}">${n.done?'改回未處理':'標記已處理'}</button><button class="mvb" data-a="ncopy" data-id="${n.id}">複製</button><button class="mvb ws" data-a="ndel" data-id="${n.id}">刪除</button></div>`}</div>`).join('')}
 function vNotes(){
  const open=(S.notes||[]).filter(n=>!n.done).length;
- return `<div class="card"><h2 style="margin-bottom:8px">新增留言</h2><input id="na" placeholder="姓名（選填）" value="${esc(noteAuthor())}" style="width:100%;margin-bottom:8px"><textarea id="nt" placeholder="貼上或輸入文字紀錄…" style="width:100%;height:120px;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px">${esc(nd)}</textarea><button class="btn" data-a="nsend" style="margin-top:8px">送出留言</button></div>
+ return `${noteErr?'<div class="card" style="border-color:var(--ac);color:var(--ac);font-size:13px">'+esc(noteErr)+'</div>':''}<div class="card"><h2 style="margin-bottom:8px">新增留言</h2><input id="na" placeholder="姓名（選填）" value="${esc(noteAuthor())}" style="width:100%;margin-bottom:8px"><textarea id="nt" placeholder="貼上或輸入文字紀錄…" style="width:100%;height:120px;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px">${esc(nd)}</textarea><button class="btn" data-a="nsend" style="margin-top:8px">送出留言</button></div>
  ${STAFF?'':`<div class="chips" style="margin-top:10px">${[['all','全部 '+(S.notes||[]).length],['open','未處理 '+open]].map(([k,t])=>`<button class="chip ${nf===k?'on':''}" data-a="nfq" data-v="${k}">${t}</button>`).join('')}</div>`}
  <div class="two" style="margin:8px 0"><input id="nq" placeholder="搜尋留言、姓名或日期…" value="${esc(nq)}">${STAFF?'':'<button class="btn alt" data-a="ncsv" style="margin:0">匯出 CSV</button>'}</div>
  <div id="nlist">${noteList()}</div>`}
+const hPrice=(h,i)=>h.prices&&h.prices[i.id]!=null?+h.prices[i.id]:+i.cost;
+function hCalc(){const h=S.hist[hk]||{},r={f:0,p:0,c:0,t:0};S.items.forEach(i=>{const v=(+hq[i.id]||0)*hPrice(h,i);r[i.cat]=(r[i.cat]||0)+v;r.t+=v});return r}
+function hRows(){
+ const h=S.hist[hk]||{},a=S.items.filter(i=>!hs||i.name.includes(hs)||(i.supplier||'').includes(hs));
+ if(!a.length)return '<div class="empty">沒有符合的品項</div>';
+ return cats().map(k=>{const g=a.filter(i=>i.cat===k);return g.length?`<div class="gh"><i style="background:${col(k)}"></i>${esc(catName(k))}（${g.length}）</div>`+g.map(i=>`<div class="row" data-id="${i.id}"><div class="nm"><b>${esc(i.name)}</b><small>${esc(i.loc)} · $${hPrice(h,i)}/${esc(i.unit)}</small></div><input class="hin" type="number" inputmode="decimal" step="any" value="${hq[i.id]||''}" placeholder="0" style="width:76px;text-align:center"><div class="rt hsub">${money((+hq[i.id]||0)*hPrice(h,i))}</div></div>`).join(''):''}).join('')}
+function vHEdit(){
+ const h=S.hist[hk];if(!h)return '<div class="empty">找不到這個月份</div>';
+ const r=hCalc();
+ return `<button class="btn alt" data-a="hback" style="padding:9px;margin:4px 0 8px">‹ 返回「更多」</button>
+ <div class="card"><h2 style="margin-bottom:4px">修改 ${lab(hk)} 封存結果</h2><div style="font-size:12.5px;color:var(--mu)">這裡改的是 ${lab(hk)} 當時的庫存數量，單價沿用封存時的價格，不會動到目前的庫存。改完按最下面的「儲存」才會生效。</div>
+ <div style="display:flex;justify-content:space-between;margin-top:10px"><span>原本 ${money(h.t)}</span><b id="htot">修改後 ${money(r.t)}</b></div></div>
+ <input id="hs" placeholder="搜尋品項或廠商…" value="${esc(hs)}" style="margin-bottom:9px"><div id="hlist">${hRows()}</div>
+ <button class="btn" data-a="hsave" style="margin-top:8px">儲存 ${lab(hk)} 的修改</button><button class="btn alt" data-a="hback">不儲存，返回</button>`}
 const low=i=>(+i.safe||0)>0&&(+i.qty||0)<=(+i.safe||0);
 const needOf=i=>(+i.par||0)>0?Math.max(0,Math.round(((+i.par)-(+i.qty||0))*100)/100):0;
 const ordTag=i=>low(i)?(needOf(i)>0?`<span class="up">叫 ${needOf(i)}</span>`:'<span class="up">偏低</span>'):'';
@@ -342,8 +356,8 @@ function vMore(){const ks=Object.keys(S.hist).sort().reverse();return `<div clas
  <div class="card"><h2>資料</h2><button class="btn alt" data-a="pull">重新讀取最新資料</button><button class="btn alt" data-a="csv">匯出目前盤點 CSV</button><button class="btn alt" data-a="seed">匯入起始品項與歷史月份</button>
  <div style="font-size:12px;color:var(--mu)">${online()?'已連線雲端資料庫，現場與你的手機共用同一份資料。':'尚未設定雲端資料庫，目前只存在這支手機。'}</div></div>
  <div class="card"><h2>現場人員專用連結</h2><div style="font-size:13px;word-break:break-all">${esc(location.href.split('#')[0])}#staff</div><div style="font-size:12px;color:var(--mu);margin-top:6px">可以盤點，也能新增品項、類別與位置，但不能修改或刪除既有品項、封存或清空數量。</div></div>
- <div class="card"><h2>已封存月份</h2>${ks.length?ks.map(k=>`<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${lab(k)}</span><b>${money(S.hist[k].t)}</b></div>`).join(''):'<div class="empty">還沒有</div>'}</div>`}
-function render(){header();tabs();$('#main').innerHTML={count:vCount,notes:vNotes,sheet:vSheet,order:vOrder,price:vPrice,stats:vStats,items:vItems,more:vMore}[tab]()}
+ <div class="card"><h2>已封存月份</h2>${ks.length?ks.map(k=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0"><span>${lab(k)}</span><span><b>${money(S.hist[k].t)}</b>${S.hist[k].snap?` <button class="mvb" data-a="he" data-v="${k}">修改</button>`:''}</span></div>`).join(''):'<div class="empty">還沒有</div>'}</div>`}
+function render(){header();tabs();$('#main').innerHTML={count:vCount,hedit:vHEdit,notes:vNotes,sheet:vSheet,order:vOrder,price:vPrice,stats:vStats,items:vItems,more:vMore}[tab]()}
 function upd(row){const i=S.items.find(x=>x.id===row.dataset.id);if(!STAFF)row.querySelector('.rt').textContent=money(tot(i));i.chk=today();if(done(i)){const e=(S.log[i.id]||[]).find(x=>x.d===i.counted);if(e)e.q=i.qty}header();saveQty(i)}
 function setQty(row,v){const i=S.items.find(x=>x.id===row.dataset.id);i.qty=Math.max(0,Math.round(v*100)/100);row.querySelector('input').value=i.qty||'';upd(row)}
 function arm(b,fn){if(b._a){fn();return}b._a=1;const t=b.textContent;b.textContent='再按一次確認';setTimeout(()=>{b._a=0;b.textContent=t},3000)}
@@ -383,6 +397,9 @@ document.addEventListener('click',e=>{
  else if(a==='ncopy'){const n=S.notes.find(x=>x.id===el.dataset.id),t=n?n.ts+(n.au?' '+n.au:'')+'\n'+n.t:'';const ok=()=>toast('已複製');try{navigator.clipboard.writeText(t).then(ok,()=>toast('無法複製'))}catch(x){toast('無法複製')}}
  else if(a==='ndel')arm(el,()=>{const id=el.dataset.id;S.notes=S.notes.filter(x=>x.id!==id);cache();run(()=>sb('inv_note?id=eq.'+encodeURIComponent(id),{method:'DELETE'}));render()})
  else if(a==='ncsv'){const r=[['時間','姓名','內容','狀態'],...(S.notes||[]).map(n=>[n.ts,n.au,n.t,n.done?'已處理':'未處理'])];dl('留言板'+today()+'.csv','\ufeff'+r.map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'))}
+ else if(a==='he'){hk=el.dataset.v;hq={...(S.hist[hk].snap||{})};hs='';tab='hedit';render();scrollTo(0,0)}
+ else if(a==='hback'){tab='more';render();scrollTo(0,0)}
+ else if(a==='hsave'){const h=S.hist[hk];if(!h)return;const r=hCalc(),snap={};S.items.forEach(i=>{if(+hq[i.id])snap[i.id]=+hq[i.id]});S.hist[hk]={...h,f:r.f,p:r.p,c:r.c,t:r.t,snap};syncHist(hk);toast('已儲存 '+lab(hk)+'：'+money(r.t));tab='more';render();scrollTo(0,0)}
  else if(a==='gp'){tab='price';render();scrollTo(0,0)}
  else if(a==='pback'){tab='more';render();scrollTo(0,0)}
  else if(a==='pf'){pf=el.dataset.v;render()}
@@ -426,6 +443,8 @@ document.addEventListener('input',e=>{
  if(e.target.id==='q'){q=e.target.value.trim();$('#list').innerHTML=rows()}
  else if(e.target.closest('.st2')){const row=e.target.closest('.row'),i=S.items.find(x=>x.id===row.dataset.id);i.qty=+e.target.value||0;i.chk=today();chkAfter(row,i)}
  else if(e.target.classList.contains('pin')){const row=e.target.closest('.row'),i=S.items.find(x=>x.id===row.dataset.id);i.cost=+e.target.value||0;row.querySelector('.rt').innerHTML=diffTag(i);header();savePrice(i)}
+ else if(e.target.classList.contains('hin')){const row=e.target.closest('.row'),i=S.items.find(x=>x.id===row.dataset.id),h=S.hist[hk];hq[i.id]=+e.target.value||0;row.querySelector('.hsub').textContent=money(hq[i.id]*hPrice(h,i));$('#htot').textContent='修改後 '+money(hCalc().t)}
+ else if(e.target.id==='hs'){hs=e.target.value.trim();$('#hlist').innerHTML=hRows()}
  else if(e.target.id==='nt'){nd=e.target.value}
  else if(e.target.id==='nq'){nq=e.target.value;$('#nlist').innerHTML=noteList()}
  else if(e.target.id==='rv'){S.rev=S.rev||{};S.rev[cur]=+e.target.value||0;$('#rvres').innerHTML=rateRes();cache();clearTimeout(rvT);rvT=setTimeout(()=>run(()=>sb('inv_hist',{method:'POST',body:JSON.stringify([{month:'_rev',data:S.rev}])})),700)}
