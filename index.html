@@ -158,7 +158,7 @@ const nowKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMont
 const tot=i=>(+i.qty||0)*(+i.cost||0);
 const SB_URL='https://omtnacujgcfrgejkcyvy.supabase.co',SB_KEY='sb_publishable_UgmONJ6n5w1vippfobkhQA_yCCQJOTq';/* ← 填入 Supabase 的 Project URL 與 anon public key */
 const STAFF=location.hash==='#staff';
-let S={items:[],hist:{},log:{},mv:[],rev:{},notes:[]},tab='count',q='',fl='全部',fc='全部',cur=nowKey(),fq=STAFF?'due':'all',sf='all',hk='',hq={},hs='',noteErr='',nq='',nf='all',nd='',aid=null,mk='in',mvf='all',oq='all',os='',pf='all',ps='';
+let S={items:[],hist:{},log:{},mv:[],rev:{},notes:[]},tab='count',q='',fl='全部',fc='全部',cur=nowKey(),fq=STAFF?'due':'all',sf='all',rn=null,hk='',hq={},hs='',noteErr='',nq='',nf='all',nd='',aid=null,mk='in',mvf='all',oq='all',os='',pf='all',ps='';
 function sums(){const r={f:0,p:0,c:0,t:0,loc:{}};S.items.forEach(i=>{const v=tot(i);r[i.cat]=(r[i.cat]||0)+v;r.t+=v;r.loc[i.loc]=(r.loc[i.loc]||0)+v});return r}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1800)}
 const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -350,7 +350,11 @@ function vSheet(){
  return `<div class="noprint"><div style="font-size:12.5px;color:var(--mu);margin:2px 0 8px">平常進貨、出貨時按右邊按鈕記一下，庫存會大致跟著增減，不用很準。月底實際盤點後，會以盤點數量為準。</div><div class="chips">${[['all','全部'],['d','每日'],['w','每週'],['m','每月']].map(([k,t])=>`<button class="chip ${sf===k?'on':''}" data-a="sf" data-v="${k}">${t} ${n(k)}</button>`).join('')}</div>
  <div class="two" style="margin:4px 0 8px"><button class="btn alt" data-a="pr" style="margin:0">列印／存成 PDF</button><button class="btn alt" data-a="csv2" style="margin:0">匯出 CSV</button></div><button class="btn alt" data-a="mvl" style="margin:0 0 8px">進出貨紀錄</button></div>
  <div class="prd">列印日期：${today()}　盤點人：＿＿＿＿＿＿　（${sf==='all'?'全部品項':FQ[sf]+'盤點'}）</div>${body||'<div class="empty">沒有符合的品項</div>'}`}
-function vItems(){return `<button class="btn" data-a="new">＋ 新增品項</button>`+S.items.map(i=>`<div class="row" data-id="${i.id}" data-a="e"><div class="nm"><b>${esc(i.name)}</b><small>${esc(catName(i.cat))} · ${esc(i.loc)} · ${m1(i.cost)}/${esc(i.unit)}${i.supplier?' · '+esc(i.supplier):''}</small></div><div class="rt">›</div></div>`).join('')}
+function mgCard(){
+ const locs=[...new Set([...LOCS.filter(l=>S.items.some(x=>x.loc===l)),...S.items.map(x=>x.loc)])],cs=cats().filter(k=>!CATS[k]);
+ const r=(t,k,v,n)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd)"><span>${esc(t)} <small style="color:var(--mu)">${n} 項</small></span><button class="mvb" data-a="${k}" data-v="${esc(v)}">改名</button></div>`;
+ return `<div class="card"><h2 style="margin-bottom:6px">位置與類別管理</h2><div style="font-size:12px;color:var(--mu);margin-bottom:6px">改名後，該位置下所有品項會一起改。改成已存在的名稱，會把兩個位置合併。</div>${locs.map(l=>r(l,'lrn',l,S.items.filter(x=>x.loc===l).length)).join('')}${cs.length?'<div style="margin:10px 0 2px;font-size:12px;color:var(--mu)">自訂類別（食材、包材、清潔用品是固定的，不能改）</div>'+cs.map(k=>r(k,'crn',k,S.items.filter(x=>x.cat===k).length)).join(''):''}</div>`}
+function vItems(){return mgCard()+`<button class="btn" data-a="new">＋ 新增品項</button>`+S.items.map(i=>`<div class="row" data-id="${i.id}" data-a="e"><div class="nm"><b>${esc(i.name)}</b><small>${esc(catName(i.cat))} · ${esc(i.loc)} · ${m1(i.cost)}/${esc(i.unit)}${i.supplier?' · '+esc(i.supplier):''}</small></div><div class="rt">›</div></div>`).join('')}
 function vMore(){const ks=Object.keys(S.hist).sort().reverse();return `<div class="card"><h2>月底作業</h2><div class="f"><label>盤點月份</label><input type="month" id="mm" value="${cur}"></div>
  <button class="btn alt" data-a="gp">月底調價（一次修改單價）</button>
  <button class="btn" data-a="arch">封存這個月的結果</button>
@@ -363,7 +367,7 @@ function render(){header();tabs();$('#main').innerHTML={count:vCount,hedit:vHEdi
 function upd(row){const i=S.items.find(x=>x.id===row.dataset.id);if(!STAFF)row.querySelector('.rt').textContent=money(tot(i));i.chk=today();if(done(i)){const e=(S.log[i.id]||[]).find(x=>x.d===i.counted);if(e)e.q=i.qty}header();saveQty(i)}
 function setQty(row,v){const i=S.items.find(x=>x.id===row.dataset.id);i.qty=Math.max(0,Math.round(v*100)/100);row.querySelector('input').value=i.qty||'';upd(row)}
 function arm(b,fn){if(b._a){fn();return}b._a=1;const t=b.textContent;b.textContent='再按一次確認';setTimeout(()=>{b._a=0;b.textContent=t},3000)}
-function edit(id){const i=S.items.find(x=>x.id===id)||{cat:'f',loc:'煎台',unit:'包',cost:0,freq:'m'};const ls=[...new Set([...LOCS,...S.items.map(x=>x.loc)])];
+function edit(id){const i=S.items.find(x=>x.id===id)||{cat:'f',loc:'煎台',unit:'包',cost:0,freq:'m'};const ls=S.items.length?[...new Set([...LOCS.filter(l=>S.items.some(x=>x.loc===l)),...S.items.map(x=>x.loc)])]:LOCS;
  $('#md').innerHTML=`<div class="sheet"><h2 style="margin:0 0 10px">${id?'編輯品項':'新增品項'}</h2>
  <div class="f"><label>品項名稱</label><input id="e_n" value="${esc(i.name||'')}"></div>
  <div class="two f"><div><label>類別</label><select id="e_c">${cats().map(k=>`<option value="${esc(k)}" ${i.cat===k?'selected':''}>${esc(catName(k))}</option>`).join('')}<option value="__new">＋ 新增類別…</option></select><input id="e_cn" placeholder="輸入新類別名稱" style="display:none;margin-top:6px"></div>
@@ -399,6 +403,8 @@ document.addEventListener('click',e=>{
  else if(a==='ncopy'){const n=S.notes.find(x=>x.id===el.dataset.id),t=n?n.ts+(n.au?' '+n.au:'')+'\n'+n.t:'';const ok=()=>toast('已複製');try{navigator.clipboard.writeText(t).then(ok,()=>toast('無法複製'))}catch(x){toast('無法複製')}}
  else if(a==='ndel')arm(el,()=>{const id=el.dataset.id;S.notes=S.notes.filter(x=>x.id!==id);cache();run(()=>sb('inv_note?id=eq.'+encodeURIComponent(id),{method:'DELETE'}));render()})
  else if(a==='ncsv'){const r=[['時間','姓名','內容','狀態'],...(S.notes||[]).map(n=>[n.ts,n.au,n.t,n.done?'已處理':'未處理'])];dl('留言板'+today()+'.csv','\ufeff'+r.map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'))}
+ else if(a==='lrn'||a==='crn'){rn={k:a==='lrn'?'loc':'cat',o:el.dataset.v};$('#md').innerHTML=`<div class="sheet"><h2 style="margin:0 0 8px">${rn.k==='loc'?'位置':'類別'}改名</h2><div style="color:var(--mu);margin-bottom:8px">目前名稱：<b>${esc(rn.o)}</b></div><input id="rnv" value="${esc(rn.o)}" style="width:100%"><button class="btn" data-a="rns" style="margin-top:10px">儲存</button><button class="btn alt" data-a="ec">取消</button></div>`;$('#md').classList.add('on');setTimeout(()=>{const x=$('#rnv');x.focus();x.select()},50)}
+ else if(a==='rns'){const nv=$('#rnv').value.trim();if(!nv){toast('名稱不能空白');return}if(nv===rn.o){$('#md').classList.remove('on');return}if(rn.k==='cat'&&CATS[nv]){toast('不能用食材、包材、清潔用品的名稱');return}const ch=S.items.filter(x=>x[rn.k]===rn.o);ch.forEach(x=>{x[rn.k]=nv});cache();run(()=>sb('inv_items',{method:'POST',body:JSON.stringify(ch.map(x=>toRow(x,S.items.indexOf(x))))}));$('#md').classList.remove('on');toast('已改名，共 '+ch.length+' 項');render()}
  else if(a==='he'){hk=el.dataset.v;hq={...(S.hist[hk].snap||{})};hs='';tab='hedit';render();scrollTo(0,0)}
  else if(a==='hback'){tab='more';render();scrollTo(0,0)}
  else if(a==='hsave'){const h=S.hist[hk];if(!h)return;const r=hCalc(),snap={};S.items.forEach(i=>{if(+hq[i.id])snap[i.id]=+hq[i.id]});S.hist[hk]={...h,f:r.f,p:r.p,c:r.c,t:r.t,snap};syncHist(hk);toast('已儲存 '+lab(hk)+'：'+money(r.t));tab='more';render();scrollTo(0,0)}
